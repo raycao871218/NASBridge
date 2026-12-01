@@ -1,0 +1,10 @@
+[Unit]
+Description=Update yt-dlp at 09:30 Asia/Shanghai on Rhino Finance run days
+
+[Timer]
+OnCalendar=Tue..Sat *-*-* 09:30:00 Asia/Shanghai
+Persistent=false
+Unit=yt-dlp-update.service
+
+[Install]
+WantedBy=timers.target

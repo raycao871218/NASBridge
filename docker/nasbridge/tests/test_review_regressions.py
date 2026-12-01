@@ -183,3 +183,16 @@ bash "$SCRIPT"
                 if stage == "issue":
                     self.assertNotIn("--deploy", calls.read_text())
                 self.assertIn("-d example.com -d *.example.com", calls.read_text())
+
+
+class InlineHandlerEscapingTests(unittest.TestCase):
+    def test_dynamic_values_reach_click_handlers_through_data_attributes(self):
+        # HTML entity escaping is undone before onclick JS runs, so a title such as
+        # "Trump's" must never be interpolated into an inline JS string argument.
+        html = (Path(main.__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+        import re
+        handlers = re.findall(r"onclick=(\"[^\"]*\"|'[^']*')", html)
+        self.assertTrue(handlers)
+        for handler in handlers:
+            self.assertNotIn("esc(", handler, handler)
+            self.assertNotIn("JSON.stringify", handler, handler)
