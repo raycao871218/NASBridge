@@ -23,6 +23,10 @@ ATOM = "{http://www.w3.org/2005/Atom}"
 YT = "{http://www.youtube.com/xml/schemas/2015}"
 
 
+class DownloadIncomplete(RuntimeError):
+    """Some videos failed; the others were still downloaded."""
+
+
 def feed_entries(known):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({"https": PROXY}))
     feed_error = None
@@ -179,6 +183,7 @@ def download(target=None):
         pending = [video_id for video_id in feed_entries(known) if video_id not in known]
         event('discover', 'success', f'发现 {len(pending)} 部待下载视频', pending_count=len(pending))
     event('download', message=f'待下载 {len(pending)} 部视频')
+    failed = []
     for video_id in pending:
         event('download', message='正在下载视频与音频', item=video_id)
         archive_options = ["--no-download-archive"] if target and video_id in known else ["--download-archive", str(archive)]
@@ -193,9 +198,18 @@ def download(target=None):
             "--print-to-file", "after_move:%(id)s\t%(filepath)s", str(ROOT / ".rhino-finance-video-index.tsv"),
             f"https://www.youtube.com/watch?v={video_id}",
         ]
-        subprocess.run(command, check=True)
+        try:
+            subprocess.run(command, check=True)
+        except Exception as error:
+            # One broken video must not block the rest of the day's videos.
+            failed.append(video_id)
+            print(f"DOWNLOAD_FAILED_ITEM {video_id} {type(error).__name__}: {error}", file=sys.stderr, flush=True)
+            event('download', message='该视频下载失败，继续下载下一部', item=video_id)
+            continue
         print(f"DOWNLOADED {video_id}", flush=True)
         event('download', message='视频下载与合并完成', item=video_id)
+    if failed:
+        raise DownloadIncomplete(f"{len(failed)}/{len(pending)} 部视频下载失败：{', '.join(failed)}")
     if not pending:
         print("NO_NEW_VIDEOS", flush=True)
     event('download', 'success' if pending else 'skipped', '下载阶段完成' if pending else '没有新视频，跳过下载')
@@ -271,7 +285,8 @@ def main():
     except Exception as error:
         download_error = error
         print(f"DOWNLOAD_FAILED {type(error).__name__}: {error}", file=sys.stderr, flush=True)
-        event('download', 'failed', '视频获取失败，继续处理已有视频')
+        detail = f'{error}，' if isinstance(error, DownloadIncomplete) else '视频获取失败，'
+        event('download', 'failed', detail + '继续处理已有视频')
     transcribe(args.date)
     if download_error is not None:
         raise download_error

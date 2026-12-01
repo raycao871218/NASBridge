@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the standalone yt-dlp binary before Rhino Finance runs
+Wants=network-online.target
+After=network-online.target
+Before=rhino-daily.service
+
+[Service]
+Type=oneshot
+# Standalone release binary; updates itself in place. Uses the same Mihomo proxy as the downloads.
+ExecStart=/usr/local/bin/yt-dlp --proxy http://127.0.0.1:7890 --update
+TimeoutStartSec=300

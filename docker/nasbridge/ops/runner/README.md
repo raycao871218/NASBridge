@@ -23,3 +23,9 @@
 有新概要时，原有 Codex 执行额外输出一份临时 JSON 判断报告，说明新增证据为何改变或未改变主框架；读取并限制长度后删除临时报告。没有新原文则明确记录未进行框架复核。报告缺失、无效或复核中断时显示相应说明，不伪造具体原因。面板分别展示观察记录、主框架与判断原因；历史任务未采集的字段显示“未记录”，不根据概要数量推测观察日志已更新，也不回写旧记录。
 
 部署时需同时更新执行端的 `rhino-run.py`、`rhino-postprocess.py` 和 NAS 面板。先确认每日服务未运行并备份脚本，再原子替换；无需重新执行当天的下载或 AI 分析，新任务开始采集详细更新记录。
+
+## yt-dlp 版本与单视频失败
+
+执行端的 `/usr/local/bin/yt-dlp` 使用官方独立版 `yt-dlp_linux`（自带 Python，不依赖系统 Python 3.10）。YouTube 更换播放器后，旧版本会因为 n-challenge 解析失败报 `The page needs to be reloaded`，所有视频都无法下载。`yt-dlp-update.timer` 在每个任务日（周二至周六）09:30 Asia/Shanghai 通过 Mihomo 代理执行 `yt-dlp --update`，比每日任务早 30 分钟。安装方式：将 `yt-dlp-update.service`、`yt-dlp-update.timer` 放到 `/etc/systemd/system/`，`systemctl daemon-reload` 后 `systemctl enable --now yt-dlp-update.timer`。
+
+`rhino-vm.py` 逐个下载视频，单个视频失败只记录 `DOWNLOAD_FAILED_ITEM` 并继续下一部；全部尝试完后，只要有失败，下载阶段仍标记为失败（消息中列出失败的视频 ID），进程以非零状态退出，因此运行状态和 11 点重试逻辑保持不变，已下载的视频照常转写和生成概要。

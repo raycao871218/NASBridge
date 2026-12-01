@@ -59,6 +59,25 @@ class BackfillTests(unittest.TestCase):
             self.assertTrue(run.call_args.args[0][-1].endswith('missing0001'))
             self.assertEqual(event.call_args_list[1].kwargs, {'matched_count': 2, 'pending_count': 1})
 
+    def test_one_failed_video_does_not_block_the_rest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / '视频').mkdir()
+            ok = subprocess.CompletedProcess([], 0)
+            with patch.object(self.media, 'ROOT', root), patch.object(self.media, 'event') as event, \
+                 patch.object(self.media, 'feed_entries', return_value=['broken00001', 'good0000001', 'good0000002']), \
+                 patch.object(self.media.subprocess, 'run') as run:
+                run.side_effect = [subprocess.CalledProcessError(1, 'yt-dlp'), ok, ok]
+                with self.assertRaises(self.media.DownloadIncomplete) as raised:
+                    self.media.download()
+            self.assertEqual([call.args[0][-1][-11:] for call in run.call_args_list],
+                             ['broken00001', 'good0000001', 'good0000002'])
+            self.assertIn('1/3', str(raised.exception))
+            self.assertIn('broken00001', str(raised.exception))
+            done = [c.kwargs.get('item') for c in event.call_args_list if c.kwargs.get('message') == '视频下载与合并完成']
+            self.assertEqual(done, ['good0000001', 'good0000002'])
+            self.assertNotIn(('download', 'success'), [c.args[:2] for c in event.call_args_list])
+
     @unittest.skipUnless(os.name == 'posix', 'executor uses flock')
     def test_fixed_service_handoff_consumes_date_once_and_clears_failed_start(self):
         controller = load('backfill_controller_test', OPS / 'daily-task-control.py')
