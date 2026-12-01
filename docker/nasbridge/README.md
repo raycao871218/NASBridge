@@ -15,7 +15,7 @@
 - 每日任务重试与关机保护：周二至周六北京时间 10 点无新视频时，11 点仅重试一次；等待重试及任务执行期间跳过自动关机检测，详见 [执行端调度](ops/shutdown/README.md)。
 - 地理围栏：真实地图搜索选点、拖动圆心、半径调整、周期与时长配置，以及供手机读取的圆形围栏接口（手机执行与 HA 上报后续接入）。
 
-Android App 单独维护，通过这些 HTTP API 访问本服务；本目录不包含 Android 工程，也不包含推送服务。
+Android 工程另行维护；倍速、全屏、播放手势和 Host 路由属于 App 实现，不在本目录。Docker 面板没有手机推送接收系统；根目录 `src/notify/` 是独立脚本的邮件/Telegram 通知模块。
 
 ## 首次部署
 
@@ -40,7 +40,7 @@ docker compose -f compose.yaml up -d --build
 
 浏览器访问 `http://<NAS-IP>:18080`。网络示例使用 `172.20.0.0/16`，如与已有 Docker 网络冲突请调整。Docker 构建期间的 pip 代理可在 `.env` 中设置 `NASBRIDGE_BUILD_HTTP_PROXY`、`NASBRIDGE_BUILD_HTTPS_PROXY` 和 `NASBRIDGE_BUILD_ALL_PROXY`；Docker daemon 拉取基础镜像的代理需另外配置。
 
-视频以只读方式挂载到 `/app/media/rhino`，由现有索引关联文件；FFmpeg 由固定版本 `imageio-ffmpeg` 包提供。应用配置通过宿主机挂载读取，真实配置不会复制到新镜像中。
+视频以只读方式挂载到 `/app/media/rhino`。默认视频目录为 `/app/media/rhino/视频`，索引为 `/app/media/rhino/.rhino-finance-video-index.tsv`（每行视频 ID、Tab、文件路径）；只提供索引内且真实存在的 MP4。`NASBRIDGE_VIDEO_ROOT`/`NASBRIDGE_VIDEO_INDEX` 可调整容器内路径，使用时需另行加入本地 Compose 的 environment。缩略图由固定版本 `imageio-ffmpeg` 包提供的 FFmpeg 生成，缓存位于 `/app/data/video-thumbnails`。应用配置通过宿主机挂载读取，真实配置不会复制到新镜像中。
 
 ## 日常开发与更新部署
 
@@ -48,7 +48,7 @@ docker compose -f compose.yaml up -d --build
 
 ### 分支约定
 
-源码导入 PR #23 已合并，NAS 后续从 `master` 部署，本地通过功能分支开发并提交 PR。先执行 `git branch --show-current` 确认当前分支；推送功能分支不会自动更新 `master`。
+NAS 从 `master` 部署，本地通过功能分支开发并提交 PR。先执行 `git branch --show-current` 确认当前分支；推送功能分支不会自动更新 `master`。
 
 如果本地或 NAS 仍停留在原源码导入分支，请在工作区干净时执行一次：
 
@@ -62,17 +62,19 @@ git pull --ff-only origin master
 
 ### 本地提交
 
-进入本地 NASBridge 仓库根目录，先更新分支，再修改和测试代码：
+进入本地 NASBridge 仓库根目录，从更新后的 `master` 创建功能分支，再修改和测试代码（将示例分支名换成本次工作名称）：
 
 ```sh
 git status --short --branch
-git pull --ff-only
+git checkout master
+git pull --ff-only origin master
+git checkout -b feature/your-change
 # 修改代码，并按下方“验证”章节运行相应测试。
 git add .gitignore README.md docker/nasbridge
 git diff --cached --stat
 git diff --cached --check
 git commit -m "描述本次修改"
-git push
+git push -u origin HEAD
 ```
 
 提交前查看暂存差异，确认不包含真实域名、内网地址、密码或运行数据。新增其他目录的文件时按需单独暂存，不使用 `git add -f` 绕过忽略规则。使用 PR 时，部署前应先确认改动已合并到 NAS 使用的分支。

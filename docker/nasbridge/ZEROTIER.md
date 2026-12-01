@@ -10,6 +10,8 @@
 
 备注从 ztncui etc/storage（node-persist）读取。修改备注会先备份，再原子写回并仅重启 ztncui 网页进程以刷新其内存缓存；不重启 ZeroTier 网络服务。备注按成员 ID 跨网络共享，与原 ztncui 一致。NASBridge 旧本地备注不再覆盖原服务。授权和 IP 修改继续走控制器 API。
 
+“打开原管理界面”读取本地 `config/config.yaml` 的 `zerotier.admin_url`，仅接受不含 URL 账号密码的 HTTP/HTTPS 地址。未配置时提示缺少配置，不再内置个人管理域名。
+
 ## 自建 Planet 与现有控制器共存
 
 Planet 负责根节点发现，controller 负责网络、成员授权和 IP 分配。现有 ZeroTier 节点可同时担任两种角色；增加 Planet 无需替换 ztncui 或重新创建网络。本适配器仍使用原容器名、存储路径和本地 API，因此无需更换 NASBridge 的适配代码。
